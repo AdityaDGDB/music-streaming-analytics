@@ -16,7 +16,7 @@
           "nodeIndex": "Date",
           "nodeLineageTag": "ce94ad4b-473d-4f47-9e86-26664b7e8cbf",
           "size": {
-            "height": 300,
+            "height": 495,
             "width": 234
           },
           "zIndex": 0
@@ -29,7 +29,7 @@
           "nodeIndex": "Streams",
           "nodeLineageTag": "32f06478-031a-451c-87c5-69d34d2efedc",
           "size": {
-            "height": 300,
+            "height": 495,
             "width": 234
           },
           "zIndex": 0
@@ -42,7 +42,7 @@
           "nodeIndex": "Tracks",
           "nodeLineageTag": "25c1133a-3b6f-4867-9089-d3e4eb2b5deb",
           "size": {
-            "height": 300,
+            "height": 495,
             "width": 234
           },
           "zIndex": 0

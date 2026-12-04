@@ -43,6 +43,8 @@ The dataset is simulated with `scripts/generate_data.py` (`python scripts/genera
 
 ## Data model
 
+![Data model in Power BI](docs/05-data-model.jpg)
+
 ```mermaid
 erDiagram
     Date ||--o{ Streams : "Date → StreamDate"
