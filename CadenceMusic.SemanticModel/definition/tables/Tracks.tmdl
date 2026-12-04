@@ -1,0 +1,133 @@
+/// Track catalogue (dimension) loaded from tracks.csv and cleaned in Power Query.
+table Tracks
+	lineageTag: 25c1133a-3b6f-4867-9089-d3e4eb2b5deb
+
+	column TrackID
+		dataType: string
+		isKey
+		lineageTag: 04963254-63df-4330-8ad8-fa10678e3ad6
+		summarizeBy: none
+		sourceColumn: TrackID
+
+	column Track
+		dataType: string
+		lineageTag: 04664773-3753-4c96-9d91-60aa4d98ff14
+		summarizeBy: none
+		sourceColumn: Track
+
+	column Artist
+		dataType: string
+		lineageTag: 5e85972a-15c7-4ab0-b142-04d1fb9a0b4a
+		summarizeBy: none
+		sourceColumn: Artist
+
+	column Album
+		dataType: string
+		lineageTag: cb81dea5-36ca-48a3-a8b4-74a978c9373b
+		summarizeBy: none
+		sourceColumn: Album
+
+	column Genre
+		dataType: string
+		lineageTag: 7eb3e6af-ad90-405a-92c7-f2c1d03526cf
+		summarizeBy: none
+		sourceColumn: Genre
+
+	column Label
+		dataType: string
+		lineageTag: 93676d5a-f00b-4fcd-be95-4595326745fa
+		summarizeBy: none
+		sourceColumn: Label
+
+	column ReleaseDate
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: b3fae556-60ff-4e70-aef6-4dfd00752146
+		summarizeBy: none
+		sourceColumn: ReleaseDate
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column DurationSec
+		dataType: int64
+		formatString: 0
+		lineageTag: 8ee91db5-69af-4738-9f22-b5e9fa24978c
+		summarizeBy: none
+		sourceColumn: DurationSec
+
+	column Explicit
+		dataType: boolean
+		lineageTag: 774bac59-18bb-40e6-a9f9-93c48ca41428
+		summarizeBy: none
+		sourceColumn: Explicit
+
+	column BPM
+		dataType: int64
+		formatString: 0
+		lineageTag: 61a467a4-8e02-44c6-bde6-21f8c73ae8b7
+		summarizeBy: none
+		sourceColumn: BPM
+
+	column Energy
+		dataType: double
+		formatString: 0.00
+		lineageTag: 9571623e-e751-4428-b955-62ed4ac42477
+		summarizeBy: none
+		sourceColumn: Energy
+
+	/// Calculated column: SWITCH(TRUE()) banding on track length.
+	column 'Duration Band' =
+			SWITCH (
+				TRUE (),
+				Tracks[DurationSec] < 150, "Short (< 2:30)",
+				Tracks[DurationSec] < 240, "Standard (2:30 - 4:00)",
+				"Long (> 4:00)"
+			)
+		dataType: string
+		lineageTag: 5c275d82-09e2-47d3-b149-ffa20a5bd13b
+		summarizeBy: none
+
+	/// Calculated column: how many years before 2026 the track was released.
+	column 'Catalog Era' =
+			VAR yrs = DATEDIFF ( Tracks[ReleaseDate], DATE ( 2026, 1, 1 ), YEAR )
+			RETURN
+				IF ( yrs <= 2, "New Release", IF ( yrs <= 5, "Recent", "Catalog" ) )
+		dataType: string
+		lineageTag: fe9d1a6f-2c48-4061-9d87-513eeec91dc7
+		summarizeBy: none
+
+	/// Calculated column using RELATEDTABLE: lifetime streams of the track.
+	column 'Lifetime Streams' = COUNTROWS ( RELATEDTABLE ( Streams ) )
+		dataType: int64
+		formatString: #,0
+		lineageTag: 0107bfd1-cb4d-46d8-b401-d02b51480639
+		summarizeBy: none
+
+	partition Tracks = m
+		mode: import
+		source =
+				let
+					Source   = Csv.Document(File.Contents(DataFolder & "tracks.csv"), [Delimiter = ",", Columns = 11, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					// Raw text is noisy: trim everywhere, fix casing on names and genres
+					Trimmed  = Table.TransformColumns(Promoted, {
+								   {"track_name", Text.Trim, type text},
+								   {"artist", each Text.Proper(Text.Trim(_)), type text},
+								   {"genre", each Text.Proper(Text.Trim(_)), type text},
+								   {"album", Text.Trim, type text},
+								   {"label", Text.Trim, type text}}),
+					FixRnB   = Table.ReplaceValue(Trimmed, "R&b", "R&B", Replacer.ReplaceText, {"genre"}),
+					Typed    = Table.TransformColumnTypes(FixRnB, {
+								   {"track_id", type text}, {"release_date", type date}, {"duration_sec", Int64.Type},
+								   {"explicit", type logical}, {"bpm", Int64.Type}, {"energy", type number}}, "en-US"),
+					Deduped  = Table.Distinct(Typed, {"track_id"}),
+					Renamed  = Table.RenameColumns(Deduped, {
+								   {"track_id", "TrackID"}, {"track_name", "Track"}, {"artist", "Artist"},
+								   {"album", "Album"}, {"genre", "Genre"}, {"label", "Label"},
+								   {"release_date", "ReleaseDate"}, {"duration_sec", "DurationSec"},
+								   {"explicit", "Explicit"}, {"bpm", "BPM"}, {"energy", "Energy"}})
+				in
+					Renamed
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,8 @@
+# Power BI Desktop local / cache files
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+*.pbix.bak
+
+# Python
+__pycache__/
+*.pyc

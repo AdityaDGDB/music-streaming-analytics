@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "CadenceMusic"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "c7e180e8-2a3f-415f-88ff-91fa2ac8badd"
+  }
+}

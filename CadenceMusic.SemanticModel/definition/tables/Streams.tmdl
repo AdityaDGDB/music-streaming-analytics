@@ -1,0 +1,520 @@
+/// One row per play event, loaded from streams.csv. All report measures live here.
+table Streams
+	lineageTag: 32f06478-031a-451c-87c5-69d34d2efedc
+
+	/// Number of play events.
+	measure 'Total Streams' = COUNTROWS ( Streams )
+		formatString: #,0
+		displayFolder: 1 Core
+		lineageTag: dcc3a247-16e6-47cb-ac94-766047d87582
+
+	/// Total listening time in hours.
+	measure 'Listening Hours' = DIVIDE ( SUM ( Streams[SecondsPlayed] ), 3600 )
+		formatString: #,0
+		displayFolder: 1 Core
+		lineageTag: 6d02eac8-7064-427d-b8d7-0c36e324f1eb
+
+	/// Distinct users who streamed at least once.
+	measure 'Active Listeners' = DISTINCTCOUNT ( Streams[UserID] )
+		formatString: #,0
+		displayFolder: 1 Core
+		lineageTag: a932c470-6e77-436e-b4f0-700609e6315a
+
+	measure 'Streams per Listener' = DIVIDE ( [Total Streams], [Active Listeners] )
+		formatString: #,0.0
+		displayFolder: 1 Core
+		lineageTag: f22ce631-d178-4fd5-9cb1-97c89e9f69a3
+
+	/// Average minutes listened per play (AVERAGEX iterator).
+	measure 'Avg Minutes per Stream' = AVERAGEX ( Streams, Streams[SecondsPlayed] / 60 )
+		formatString: 0.00
+		displayFolder: 1 Core
+		lineageTag: 728c5815-9eef-4430-8709-6c40e963c5bc
+
+	/// Share of plays the listener skipped within the first 30 seconds.
+	measure 'Skip Rate' =
+			DIVIDE (
+				CALCULATE ( [Total Streams], Streams[Skipped] = TRUE () ),
+				[Total Streams]
+			)
+		formatString: 0.0%
+		displayFolder: 2 Engagement
+		lineageTag: a5a7dba4-c31f-4e7b-981c-6ff87c8b6bc6
+
+	/// Average share of each track that was actually played (uses RELATED across the relationship).
+	measure 'Completion Rate' =
+			AVERAGEX (
+				Streams,
+				MIN ( 1, DIVIDE ( Streams[SecondsPlayed], RELATED ( Tracks[DurationSec] ) ) )
+			)
+		formatString: 0.0%
+		displayFolder: 2 Engagement
+		lineageTag: 4efcf42c-9156-4f8e-9ae0-006558462eac
+
+	/// Share of active listeners on the Premium plan.
+	measure 'Premium Share' =
+			DIVIDE (
+				CALCULATE ( [Active Listeners], KEEPFILTERS ( Streams[Plan] = "Premium" ) ),
+				[Active Listeners]
+			)
+		formatString: 0.0%
+		displayFolder: 2 Engagement
+		lineageTag: 470ad6a3-6775-4bb6-adbd-8c6a222a0176
+
+	/// Estimated artist payout: per-stream rate depends on plan, skipped plays pay nothing (SUMX + SWITCH).
+	measure 'Est. Royalties' =
+			SUMX (
+				Streams,
+				IF (
+					Streams[Skipped],
+					0,
+					SWITCH ( Streams[Plan], "Premium", 0.0045, "Free", 0.0011, 0 )
+				)
+			)
+		formatString: $#,0
+		displayFolder: 2 Engagement
+		lineageTag: eaeec988-3e3c-4339-a855-3c4e21769969
+
+	/// Same period last year (time intelligence).
+	measure 'Streams LY' = CALCULATE ( [Total Streams], SAMEPERIODLASTYEAR ( 'Date'[Date] ) )
+		formatString: #,0
+		displayFolder: 3 Time
+		lineageTag: 9c3eef47-060f-4f65-83c6-c75eec8173bd
+
+	measure 'Streams YoY %' =
+			VAR cur = [Total Streams]
+			VAR ly = [Streams LY]
+			RETURN
+				IF ( NOT ISBLANK ( ly ), DIVIDE ( cur - ly, ly ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 3 Time
+		lineageTag: caf988b5-6a44-4510-8c3b-93ba4992d6b9
+
+	measure 'Streams YTD' = TOTALYTD ( [Total Streams], 'Date'[Date] )
+		formatString: #,0
+		displayFolder: 3 Time
+		lineageTag: 90d8822f-6b11-449c-91e4-7d7d4c42cdd0
+
+	/// Rolling three-month total ending at the last date in context.
+	measure 'Streams Rolling 3M' =
+			CALCULATE (
+				[Total Streams],
+				DATESINPERIOD ( 'Date'[Date], MAX ( 'Date'[Date] ), -3, MONTH )
+			)
+		formatString: #,0
+		displayFolder: 3 Time
+		lineageTag: 40e09975-24e6-4188-89ef-b426b0d7a5b8
+
+	/// Running total across all dates (FILTER + ALL pattern).
+	measure 'Cumulative Streams' =
+			VAR lastDay = MAX ( 'Date'[Date] )
+			RETURN
+				CALCULATE ( [Total Streams], FILTER ( ALL ( 'Date' ), 'Date'[Date] <= lastDay ) )
+		formatString: #,0
+		displayFolder: 3 Time
+		lineageTag: 291a4c41-d7a0-45e6-a5d1-dca3e3ad5621
+
+	/// Rank of the artist among the artists currently visible (RANKX + ALLSELECTED).
+	measure 'Artist Rank' =
+			IF (
+				HASONEVALUE ( Tracks[Artist] ),
+				RANKX ( ALLSELECTED ( Tracks[Artist] ), [Total Streams], , DESC, DENSE )
+			)
+		formatString: 0
+		displayFolder: 4 Ranking
+		lineageTag: 91d57cb9-1370-41e0-b890-06778e3b2a75
+
+	/// Streams for the top 10 artists only; blank otherwise, so visuals hide the rest.
+	measure 'Top 10 Artist Streams' =
+			VAR r = [Artist Rank]
+			RETURN
+				IF ( NOT ISBLANK ( r ) && r <= 10, [Total Streams] )
+		formatString: #,0
+		displayFolder: 4 Ranking
+		lineageTag: 9765d387-ab52-4931-8dfa-814e297e4193
+
+	/// Name of the most streamed artist in the current filter context (TOPN + MAXX).
+	measure 'Top Artist' = MAXX ( TOPN ( 1, VALUES ( Tracks[Artist] ), [Total Streams] ), Tracks[Artist] )
+		displayFolder: 4 Ranking
+		lineageTag: b66beb7a-e963-4dbc-9e55-bf19044b070d
+
+	/// Top three genres as text (TOPN + CONCATENATEX).
+	measure 'Top 3 Genres' =
+			CONCATENATEX (
+				TOPN ( 3, VALUES ( Tracks[Genre] ), [Total Streams] ),
+				Tracks[Genre],
+				", ",
+				[Total Streams], DESC
+			)
+		displayFolder: 4 Ranking
+		lineageTag: e7b86dc9-2da8-4f78-9f8d-39b410f74064
+
+	/// Busiest hour of day, formatted like "20:00".
+	measure 'Peak Hour' =
+			VAR h = MAXX ( TOPN ( 1, VALUES ( Streams[Hour] ), [Total Streams] ), Streams[Hour] )
+			RETURN
+				IF ( NOT ISBLANK ( h ), FORMAT ( h, "00" ) & ":00" )
+		displayFolder: 4 Ranking
+		lineageTag: 984bab3e-f5e1-4c21-9bdf-ba78b1645c01
+
+	/// Dynamic page subtitle reacting to slicers (SELECTEDVALUE + FORMAT).
+	measure 'Report Subtitle' =
+			VAR genre = SELECTEDVALUE ( Tracks[Genre], "All genres" )
+			VAR firstDay = MIN ( Streams[StreamDate] )
+			VAR lastDay = MAX ( Streams[StreamDate] )
+			RETURN
+				genre & "  |  " & FORMAT ( firstDay, "mmm yyyy" ) & " - " & FORMAT ( lastDay, "mmm yyyy" )
+					& "  |  Top artist: " & [Top Artist]
+		displayFolder: 5 Labels
+		lineageTag: 5c7fe401-94f9-42fe-9a77-7cb71674496b
+
+	/// Average streams per calendar day in context (iterates the Date table).
+	measure 'Avg Daily Streams' = AVERAGEX ( VALUES ( 'Date'[Date] ), [Total Streams] )
+		formatString: #,0
+		displayFolder: 3 Time
+		lineageTag: 58dc876b-e9df-4515-b647-6851f70557e3
+
+	/// Month-over-month change using DATEADD.
+	measure 'Streams MoM %' =
+			VAR prev = CALCULATE ( [Total Streams], DATEADD ( 'Date'[Date], -1, MONTH ) )
+			RETURN
+				IF ( NOT ISBLANK ( prev ), DIVIDE ( [Total Streams] - prev, prev ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 3 Time
+		lineageTag: 7fcdc27e-3fa7-480d-a84d-38d9ede3a465
+
+	measure 'Listeners LY' = CALCULATE ( [Active Listeners], SAMEPERIODLASTYEAR ( 'Date'[Date] ) )
+		formatString: #,0
+		displayFolder: 3 Time
+		lineageTag: 8e01f9fc-487e-4a59-b9b7-bc3b2fdbba62
+
+	measure 'Hours LY' = CALCULATE ( [Listening Hours], SAMEPERIODLASTYEAR ( 'Date'[Date] ) )
+		formatString: #,0
+		displayFolder: 3 Time
+		lineageTag: 781b098f-37ac-471c-998e-d23cb5f2a31c
+
+	measure 'Tracks Streamed' = DISTINCTCOUNT ( Streams[TrackID] )
+		formatString: #,0
+		displayFolder: 4 Ranking
+		lineageTag: 14a7c27f-042f-4719-868d-038af2c21f10
+
+	/// Distinct artists with at least one play (SUMMARIZE over the relationship).
+	measure 'Artists Streamed' = COUNTROWS ( SUMMARIZE ( Streams, Tracks[Artist] ) )
+		formatString: #,0
+		displayFolder: 4 Ranking
+		lineageTag: f31bcdb5-f94b-4b9f-8aa1-c86308945622
+
+	/// Share of all streams in the current slicer selection (ALLSELECTED).
+	measure 'Share of Streams' = DIVIDE ( [Total Streams], CALCULATE ( [Total Streams], ALLSELECTED () ) )
+		formatString: 0.0%
+		displayFolder: 4 Ranking
+		lineageTag: 402e3e48-4cbb-4b3f-907d-0990110ae0cf
+
+	measure Countries = DISTINCTCOUNT ( Streams[Country] )
+		formatString: 0
+		displayFolder: 1 Core
+		lineageTag: 01b3415f-a354-4ab5-89dd-6e43679cf982
+
+	measure 'Royalties per 1K Streams' = DIVIDE ( [Est. Royalties], [Total Streams] ) * 1000
+		formatString: $0.00
+		displayFolder: 2 Engagement
+		lineageTag: 0ef4f7fb-a532-4ed3-b2c1-1765f0487edc
+
+	measure 'Royalties Label' = FORMAT ( [Royalties per 1K Streams], "$0.00" ) & " per 1K streams"
+		displayFolder: 5 Labels
+		lineageTag: b32e2252-fe66-4838-a965-3ea5a1856ed2
+
+	measure 'Completion Label' = FORMAT ( [Completion Rate], "0%" ) & " of each track played on average"
+		displayFolder: 5 Labels
+		lineageTag: a77a8f82-c8f3-4c9c-8243-774ac0279a15
+
+	measure 'Skip Label' =
+			VAR worst = MAXX ( TOPN ( 1, VALUES ( Streams[Source] ), [Skip Rate] ), Streams[Source] )
+			RETURN
+				"Highest on " & worst
+		displayFolder: 5 Labels
+		lineageTag: c6ebaa93-e2f6-463b-bf4f-ab113e790a85
+
+	measure 'Peak Label' = "Busiest " & LOWER ( MAXX ( TOPN ( 1, VALUES ( Streams[DayPart] ), [Total Streams] ), Streams[DayPart] ) ) & " listening"
+		displayFolder: 5 Labels
+		lineageTag: f07eb110-bb1e-43e5-9d29-ca8d012b8918
+
+	measure 'Catalog Label' = FORMAT ( DIVIDE ( [Tracks Streamed], COUNTROWS ( ALL ( Tracks ) ) ), "0%" ) & " of the catalogue played"
+		displayFolder: 5 Labels
+		lineageTag: efedd79a-e254-418e-a1dd-414047095a95
+
+	measure 'Year Label' = SELECTEDVALUE ( 'Date'[Year], "2024 - 2025" )
+		displayFolder: 5 Labels
+		lineageTag: 38b73678-c1f1-4655-a8bb-7c15d984eff9
+
+	measure 'Title Top Artists' = "Top 10 artists  ·  " & [Year Label]
+		displayFolder: 5 Labels
+		lineageTag: 10ecfb2f-0f35-483b-ad67-bdf917e63c7b
+
+	measure 'Title Trend' = "Monthly streams vs. last year  ·  " & SELECTEDVALUE ( Tracks[Genre], "all genres" )
+		displayFolder: 5 Labels
+		lineageTag: 6b7bb5ad-f118-408d-a9e2-0260fb470398
+
+	/// YoY change of Total Streams for the latest year in the selection vs. the year before.
+	measure 'Latest YoY Streams' =
+			VAR lastYear = MAX ( 'Date'[Year] )
+			VAR cur = CALCULATE ( [Total Streams], 'Date'[Year] = lastYear )
+			VAR prev = CALCULATE ( [Total Streams], 'Date'[Year] = lastYear - 1 )
+			RETURN
+				IF ( NOT ISBLANK ( prev ), DIVIDE ( cur - prev, prev ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 3 Time
+		lineageTag: cd06e081-7012-4ccd-b33a-6422c0264eec
+
+	measure 'Streams YoY Label' =
+			VAR y = [Latest YoY Streams]
+			VAR lastYear = MAX ( 'Date'[Year] )
+			RETURN
+				IF ( ISBLANK ( y ), "No prior-year data",
+					IF ( y >= 0, "▲ ", "▼ " ) & FORMAT ( ABS ( y ), "0.0%" ) & "   " & lastYear & " vs " & ( lastYear - 1 ) )
+		displayFolder: 5 Labels
+		lineageTag: 7a56f77c-1a8b-4964-a3d0-382632f12f9b
+
+	/// Conditional-format colour for the KPI subtitle (green up, red down, grey no data).
+	measure 'Streams YoY Color' =
+			VAR y = [Latest YoY Streams]
+			RETURN
+				SWITCH ( TRUE (), ISBLANK ( y ), "#9CA3AF", y >= 0, "#16A34A", "#DC2626" )
+		displayFolder: 5 Labels
+		lineageTag: 2867e965-927e-40a4-816f-c577a65fcf41
+
+	/// YoY change of Listening Hours for the latest year in the selection vs. the year before.
+	measure 'Latest YoY Hours' =
+			VAR lastYear = MAX ( 'Date'[Year] )
+			VAR cur = CALCULATE ( [Listening Hours], 'Date'[Year] = lastYear )
+			VAR prev = CALCULATE ( [Listening Hours], 'Date'[Year] = lastYear - 1 )
+			RETURN
+				IF ( NOT ISBLANK ( prev ), DIVIDE ( cur - prev, prev ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 3 Time
+		lineageTag: cdc536fa-115c-434d-ac70-6295a8cea9e0
+
+	measure 'Hours YoY Label' =
+			VAR y = [Latest YoY Hours]
+			VAR lastYear = MAX ( 'Date'[Year] )
+			RETURN
+				IF ( ISBLANK ( y ), "No prior-year data",
+					IF ( y >= 0, "▲ ", "▼ " ) & FORMAT ( ABS ( y ), "0.0%" ) & "   " & lastYear & " vs " & ( lastYear - 1 ) )
+		displayFolder: 5 Labels
+		lineageTag: 6461f7b1-c778-487d-a512-fa4e1b0b578b
+
+	/// Conditional-format colour for the KPI subtitle (green up, red down, grey no data).
+	measure 'Hours YoY Color' =
+			VAR y = [Latest YoY Hours]
+			RETURN
+				SWITCH ( TRUE (), ISBLANK ( y ), "#9CA3AF", y >= 0, "#16A34A", "#DC2626" )
+		displayFolder: 5 Labels
+		lineageTag: 4e347a6d-82d8-4744-a72f-e28c3c5bf30e
+
+	/// YoY change of Active Listeners for the latest year in the selection vs. the year before.
+	measure 'Latest YoY Listeners' =
+			VAR lastYear = MAX ( 'Date'[Year] )
+			VAR cur = CALCULATE ( [Active Listeners], 'Date'[Year] = lastYear )
+			VAR prev = CALCULATE ( [Active Listeners], 'Date'[Year] = lastYear - 1 )
+			RETURN
+				IF ( NOT ISBLANK ( prev ), DIVIDE ( cur - prev, prev ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 3 Time
+		lineageTag: cc8330f5-6259-49eb-aa9e-420da5952e7f
+
+	measure 'Listeners YoY Label' =
+			VAR y = [Latest YoY Listeners]
+			VAR lastYear = MAX ( 'Date'[Year] )
+			RETURN
+				IF ( ISBLANK ( y ), "No prior-year data",
+					IF ( y >= 0, "▲ ", "▼ " ) & FORMAT ( ABS ( y ), "0.0%" ) & "   " & lastYear & " vs " & ( lastYear - 1 ) )
+		displayFolder: 5 Labels
+		lineageTag: 79e20e3a-052b-419e-88de-dce060e907fa
+
+	/// Conditional-format colour for the KPI subtitle (green up, red down, grey no data).
+	measure 'Listeners YoY Color' =
+			VAR y = [Latest YoY Listeners]
+			RETURN
+				SWITCH ( TRUE (), ISBLANK ( y ), "#9CA3AF", y >= 0, "#16A34A", "#DC2626" )
+		displayFolder: 5 Labels
+		lineageTag: 2a897202-8811-414f-901a-7af946b0aa2a
+
+	/// Average catalogue track length as m:ss.
+	measure 'Minutes Label' =
+			VAR d = AVERAGE ( Tracks[DurationSec] )
+			RETURN
+				"Average track length " & INT ( d / 60 ) & ":" & FORMAT ( MOD ( d, 60 ), "00" )
+		displayFolder: 5 Labels
+		lineageTag: 118360f4-79c6-4267-8634-cd49e701b274
+
+	/// Concentration: share of streams going to the 10 biggest artists.
+	measure 'Artist Label' =
+			VAR top10 = SUMX ( TOPN ( 10, VALUES ( Tracks[Artist] ), [Total Streams] ), [Total Streams] )
+			RETURN
+				"Top 10 artists = " & FORMAT ( DIVIDE ( top10, [Total Streams] ), "0%" ) & " of streams"
+		displayFolder: 5 Labels
+		lineageTag: feb6227f-2dea-41d1-a3e9-9d42d87bf846
+
+	measure 'Top Artist Label' =
+			VAR a = [Top Artist]
+			RETURN
+				FORMAT ( CALCULATE ( [Total Streams], Tracks[Artist] = a ), "#,0" ) & " streams"
+		displayFolder: 5 Labels
+		lineageTag: 8782376b-fccb-49ef-87bb-494279902595
+
+	measure 'Genre Label' = "Ranked by total streams"
+		displayFolder: 5 Labels
+		lineageTag: 997184c4-8aca-44e4-ad30-b2d5d86ea196
+
+	measure 'Market Label' = "Largest: " & MAXX ( TOPN ( 1, VALUES ( Streams[Country] ), [Total Streams] ), Streams[Country] )
+		displayFolder: 5 Labels
+		lineageTag: e6168476-6c5d-42e0-953f-11987a754d56
+
+	measure 'Premium Label' = FORMAT ( CALCULATE ( [Active Listeners], KEEPFILTERS ( Streams[Plan] = "Premium" ) ), "#,0" ) & " paying listeners"
+		displayFolder: 5 Labels
+		lineageTag: c68614c2-16ab-48b9-bbe1-4b09606bc3bc
+
+	measure 'Listener Label' = FORMAT ( [Listening Hours] / [Active Listeners], "0.0" ) & " hours per listener"
+		displayFolder: 5 Labels
+		lineageTag: 8c67061f-5721-4ced-b2d1-1239470224d4
+
+	column StreamID
+		dataType: int64
+		formatString: 0
+		lineageTag: ea589d85-d727-4470-b70e-14de1f2f287a
+		summarizeBy: none
+		sourceColumn: StreamID
+
+	column PlayedAt
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: daf06014-87a9-495a-94b8-c4531d3e4a4c
+		summarizeBy: none
+		sourceColumn: PlayedAt
+
+	column StreamDate
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: dcd64087-69d3-4569-af5c-d6145a8c0c38
+		summarizeBy: none
+		sourceColumn: StreamDate
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Hour
+		dataType: int64
+		formatString: 0
+		lineageTag: c47db993-21a2-42c5-912d-351a9d5c08d3
+		summarizeBy: none
+		sourceColumn: Hour
+
+	column DayPart
+		dataType: string
+		lineageTag: f0ea3a53-e8c2-410e-bfbb-042abb778924
+		summarizeBy: none
+		sourceColumn: DayPart
+		sortByColumn: DayPartOrder
+
+	column DayPartOrder
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: cade21ff-a95f-4572-a19a-f73fb17c3747
+		summarizeBy: none
+		sourceColumn: DayPartOrder
+
+	column UserID
+		dataType: string
+		lineageTag: e75760ce-a3bc-4873-bfd8-8b92f36d11e9
+		summarizeBy: none
+		sourceColumn: UserID
+
+	column TrackID
+		dataType: string
+		isHidden
+		lineageTag: 669830be-cd93-477e-bd89-8c0219257840
+		summarizeBy: none
+		sourceColumn: TrackID
+
+	column Country
+		dataType: string
+		lineageTag: de7de9e6-49e8-4d21-9b42-3ec7ddeefd2a
+		summarizeBy: none
+		sourceColumn: Country
+
+	column Device
+		dataType: string
+		lineageTag: 970a93da-d08c-452a-ae9a-3de9a6f9aec2
+		summarizeBy: none
+		sourceColumn: Device
+
+	column Plan
+		dataType: string
+		lineageTag: 20129b0f-d308-41d4-85ee-acdda2d98ff3
+		summarizeBy: none
+		sourceColumn: Plan
+
+	column Source
+		dataType: string
+		lineageTag: ae65c8c4-e6aa-44ad-84d1-08a2a0abe465
+		summarizeBy: none
+		sourceColumn: Source
+
+	column SecondsPlayed
+		dataType: int64
+		formatString: #,0
+		lineageTag: 12e9650f-0caf-431b-abec-c48e87544be6
+		summarizeBy: sum
+		sourceColumn: SecondsPlayed
+
+	column Skipped
+		dataType: boolean
+		lineageTag: 7514bb1c-3fbe-4ce3-83f5-c58aff60b6f6
+		summarizeBy: none
+		sourceColumn: Skipped
+
+	partition Streams = m
+		mode: import
+		source =
+				let
+					Source     = Csv.Document(File.Contents(DataFolder & "streams.csv"), [Delimiter = ",", Columns = 10, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					Promoted   = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					// 1. Normalise noisy categorical text
+					Cleaned    = Table.TransformColumns(Promoted, {
+									 {"country_code", each Text.Upper(Text.Trim(_)), type text},
+									 {"device", each Text.Proper(Text.Replace(Text.Trim(_), "_", " ")), type text},
+									 {"plan", each Text.Proper(Text.Trim(_)), type text},
+									 {"skipped", each _ = "1", type logical}}),
+					// 2. Types (culture-safe); empty seconds_played becomes null
+					Typed      = Table.TransformColumnTypes(Cleaned, {
+									 {"stream_id", Int64.Type}, {"played_at", type datetime}, {"user_id", type text},
+									 {"track_id", type text}, {"source", type text},
+									 {"seconds_played", Int64.Type}}, "en-US"),
+					// 3. Drop duplicate events and plays without a duration
+					Deduped    = Table.Distinct(Typed, {"stream_id"}),
+					Valid      = Table.SelectRows(Deduped, each [seconds_played] <> null and [seconds_played] > 0),
+					// 4. Derived columns
+					AddDate    = Table.AddColumn(Valid, "StreamDate", each DateTime.Date([played_at]), type date),
+					AddHour    = Table.AddColumn(AddDate, "Hour", each Time.Hour([played_at]), Int64.Type),
+					AddDayPart = Table.AddColumn(AddHour, "DayPart", each
+									 if [Hour] < 6 then "Night"
+									 else if [Hour] < 12 then "Morning"
+									 else if [Hour] < 18 then "Afternoon"
+									 else "Evening", type text),
+					AddOrder   = Table.AddColumn(AddDayPart, "DayPartOrder", each
+									 List.PositionOf({"Morning", "Afternoon", "Evening", "Night"}, [DayPart]) + 1, Int64.Type),
+					// 5. Country code -> name lookup with a record
+					Countries  = [US = "United States", GB = "United Kingdom", DE = "Germany", BR = "Brazil",
+								  IN = "India", MX = "Mexico", FR = "France", JP = "Japan", CA = "Canada",
+								  AU = "Australia", ES = "Spain", SE = "Sweden", NG = "Nigeria", KR = "South Korea"],
+					AddCountry = Table.AddColumn(AddOrder, "Country", each Record.FieldOrDefault(Countries, [country_code], "Other"), type text),
+					Removed    = Table.RemoveColumns(AddCountry, {"country_code"}),
+					Renamed    = Table.RenameColumns(Removed, {
+									 {"stream_id", "StreamID"}, {"played_at", "PlayedAt"}, {"user_id", "UserID"},
+									 {"track_id", "TrackID"}, {"device", "Device"}, {"plan", "Plan"},
+									 {"source", "Source"}, {"seconds_played", "SecondsPlayed"}, {"skipped", "Skipped"}})
+				in
+					Renamed
+
+	annotation PBI_ResultType = Table
+

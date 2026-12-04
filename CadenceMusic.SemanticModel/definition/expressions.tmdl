@@ -1,0 +1,7 @@
+/// Folder that holds tracks.csv and streams.csv (must end with a backslash).
+/// Change it in Power BI Desktop: Transform data > Edit parameters.
+expression DataFolder = "D:\7 Claude\music-streaming-analytics\data\" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: e0831291-8f25-4da2-bd1f-a434d7e56c5b
+
+	annotation PBI_ResultType = Text
+

@@ -1,0 +1,8 @@
+relationship rel_Streams_Tracks
+	fromColumn: Streams.TrackID
+	toColumn: Tracks.TrackID
+
+relationship rel_Streams_Date
+	fromColumn: Streams.StreamDate
+	toColumn: Date.Date
+

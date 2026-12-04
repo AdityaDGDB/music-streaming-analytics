@@ -1,0 +1,104 @@
+/// Calendar table built in DAX (CALENDAR + ADDCOLUMNS) and marked as the model's date table.
+table Date
+	lineageTag: ce94ad4b-473d-4f47-9e86-26664b7e8cbf
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: yyyy-mm-dd
+		lineageTag: 51473dc7-f255-471f-a51f-198caab23e61
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Date]
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 0bc69bed-4f14-43f5-86ea-1845b614ec92
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Year]
+
+	column Quarter
+		dataType: string
+		lineageTag: d3939091-34ba-458f-a902-e4b6bbc7b61d
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Quarter]
+
+	column 'Month Number'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: fcf097bb-a9c3-4733-92cc-f081ee280bea
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Month Number]
+
+	column Month
+		dataType: string
+		lineageTag: ecb183c7-103a-40c4-9f2a-e598f4c95dae
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Month]
+		sortByColumn: 'Month Number'
+
+	column 'Month Start'
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: ac63cddf-a5ef-42b2-9a20-79b3f09f7a56
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Month Start]
+
+	column 'Year Month'
+		dataType: string
+		lineageTag: c38e28a6-0bc3-4b6a-a3b4-22a14ee58a7f
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Year Month]
+
+	column 'Weekday Number'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 8c3cc52f-4e59-47a3-9f1c-58584f49df72
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Weekday Number]
+
+	column Weekday
+		dataType: string
+		lineageTag: 865f9e20-a208-449e-832a-b44a77119636
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Weekday]
+		sortByColumn: 'Weekday Number'
+
+	column 'Is Weekend'
+		dataType: boolean
+		lineageTag: 19d5428b-ba91-4f00-a412-bacf6dcc9ff2
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Is Weekend]
+
+	partition Date = calculated
+		mode: import
+		source =
+				VAR firstYear = YEAR ( MIN ( Streams[StreamDate] ) )
+				VAR lastYear = YEAR ( MAX ( Streams[StreamDate] ) )
+				RETURN
+					ADDCOLUMNS (
+						CALENDAR ( DATE ( firstYear, 1, 1 ), DATE ( lastYear, 12, 31 ) ),
+						"Year", YEAR ( [Date] ),
+						"Quarter", "Q" & QUARTER ( [Date] ),
+						"Month Number", MONTH ( [Date] ),
+						"Month", FORMAT ( [Date], "mmm" ),
+						"Month Start", DATE ( YEAR ( [Date] ), MONTH ( [Date] ), 1 ),
+						"Year Month", FORMAT ( [Date], "yyyy-mm" ),
+						"Weekday Number", WEEKDAY ( [Date], 2 ),
+						"Weekday", FORMAT ( [Date], "ddd" ),
+						"Is Weekend", WEEKDAY ( [Date], 2 ) > 5
+					)
+
