@@ -6,6 +6,8 @@ An end-to-end Power BI Desktop project analysing listening activity for a music 
 
 The project is saved in the **Power BI Project (`.pbip`) format**, so the model (TMDL), the Power Query code and every visual are plain text files that work with Git.
 
+**Companion app:** [Ask Cadence](https://github.com/AdityaDGDB/ask-cadence) lets you ask questions about the same data in plain English. Gemini writes the SQL, then charts and explains the result.
+
 ---
 
 ## Project structure
