@@ -129,3 +129,16 @@ Every page has the same layout:
 * **Radio (41%)** and **recommendations (33%)** have the highest skip rates. Search and album plays are skipped least.
 * The **top 10 artists take 39%** of all streams.
 * The **United States** is the largest market, followed by India and Brazil. Premium listeners are a steady ~44% share.
+
+## From insight to product bet
+
+A dashboard is only useful if it changes what the team builds. Here is what I'd take to a planning meeting:
+
+| Insight | Product bet | How I'd test it | Metric that decides |
+|---|---|---|---|
+| Radio (41%) and recommendations (33%) are skipped most | Use skip signals in the first 30 seconds to re-rank the rest of a radio session | A/B test on radio sessions | Skip rate, listening minutes per session |
+| Listening peaks around 19:00 | Send new-release and playlist pushes in the early evening, not the morning | Randomise send time | Push open rate, streams in the next hour |
+| Top 10 artists take 39% of streams | A "new for you" shelf for long-tail artists similar to what you already play | A/B test on home screen | Share of streams outside the top 100, retention |
+| Premium share is flat at ~44% | Trigger the upgrade prompt at moments of friction (ads, offline) rather than on a timer | Holdout group | Free → Premium conversion |
+
+What users *say* about the same app is in [Review Radar](https://github.com/AdityaDGDB/review-radar).
